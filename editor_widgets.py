@@ -10,7 +10,7 @@ editor_widgets.py — small custom widgets the editor is built from.
 Pulled out of editor.py because none of it depends on the Editor — it is just
 reusable widget behaviour.
 """
-from PyQt6.QtCore import Qt, QMimeData, QPoint
+from PyQt6.QtCore import Qt, QMimeData, QPoint, QEvent
 from PyQt6.QtGui import QPainter, QColor, QDrag
 from PyQt6.QtWidgets import (
     QSplitter, QSplitterHandle, QTreeWidget, QLineEdit, QPlainTextEdit,
@@ -89,11 +89,54 @@ class DragJsonTree(QTreeWidget):
         drag.exec(Qt.DropAction.CopyAction)
 
 
+# ---- hover a {{ }} to see what it holds -----------------------------------
+# A box with a `hover_resolve` (set by the node popup) shows the value of the
+# {{ }} under the mouse as a tooltip: the last run's data, the same thing the
+# green "= ..." line under the box is built from, but for just that one ref.
+
+def _hover_value_text(text, pos, resolver):
+    """The tooltip for the {{ }} around character `pos`, or "" for none."""
+    import json as _json
+    import re as _re
+    for m in _re.finditer(r"\{\{\s*(.*?)\s*\}\}", text or ""):
+        if m.start() <= pos <= m.end():
+            try:
+                val = resolver(m.group(0))
+            except Exception as e:
+                return f"{m.group(1)}\n= (could not resolve: {e})"
+            if val is None or (isinstance(val, str) and "{{" in val):
+                return f"{m.group(1)}\n= (no value — run the workflow first)"
+            if isinstance(val, (dict, list)):
+                shown = _json.dumps(val, indent=1, ensure_ascii=False)
+            else:
+                shown = str(val)
+            if len(shown) > 800:
+                shown = shown[:800] + "…"
+            return f"{m.group(1)}\n= {shown}"
+    return ""
+
+
+def _show_hover(widget, global_pos, tip):
+    from PyQt6.QtWidgets import QToolTip
+    if tip:
+        QToolTip.showText(global_pos, tip, widget)
+    else:
+        QToolTip.hideText()
+
+
 class DropLineEdit(QLineEdit):
     """A line edit that accepts dropped {{ }} references at the cursor."""
+    hover_resolve = None
     def __init__(self, *a, on_change=None, **k):
         super().__init__(*a, **k)
         self.setAcceptDrops(True); self._on_change = on_change
+    def event(self, e):
+        if e.type() == QEvent.Type.ToolTip and self.hover_resolve:
+            pos = self.cursorPositionAt(e.pos())
+            _show_hover(self, e.globalPos(),
+                        _hover_value_text(self.text(), pos, self.hover_resolve))
+            return True
+        return super().event(e)
     def dragEnterEvent(self, e):
         if e.mimeData().hasText(): e.acceptProposedAction()
     def dropEvent(self, e):
@@ -107,9 +150,18 @@ class DropLineEdit(QLineEdit):
 
 class DropTextEdit(QPlainTextEdit):
     """A multiline edit that accepts dropped {{ }} references at the cursor."""
+    hover_resolve = None
     def __init__(self, *a, on_change=None, **k):
         super().__init__(*a, **k)
         self.setAcceptDrops(True); self._on_change = on_change
+    def viewportEvent(self, e):
+        # tooltips land on the viewport of a scroll area, not on the box
+        if e.type() == QEvent.Type.ToolTip and self.hover_resolve:
+            pos = self.cursorForPosition(e.pos()).position()
+            _show_hover(self.viewport(), e.globalPos(),
+                        _hover_value_text(self.toPlainText(), pos, self.hover_resolve))
+            return True
+        return super().viewportEvent(e)
     def dragEnterEvent(self, e):
         if e.mimeData().hasText(): e.acceptProposedAction()
     def dragMoveEvent(self, e):
@@ -182,8 +234,17 @@ class ExpandableText(QWidget):
     def textChanged(self):
         return self.edit.textChanged
 
+    @property
+    def hover_resolve(self):
+        return self.edit.hover_resolve
+
+    @hover_resolve.setter
+    def hover_resolve(self, fn):
+        self.edit.hover_resolve = fn
+
     def _expand(self):
         dlg = _ExpandDialog(self.edit.toPlainText(), self._title, self)
+        dlg.big.hover_resolve = self.edit.hover_resolve   # hover works big too
         dlg.exec()
 
 

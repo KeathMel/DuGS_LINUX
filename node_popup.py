@@ -295,6 +295,11 @@ class NodePopupMixin:
                                 else "= (no upstream data yet)")
             return lbl, refresh
 
+        def hover_resolve(expr):
+            """What one {{ }} holds right now: the hover tooltip in the boxes
+            uses this, with the same data as the green preview line."""
+            return resolve_expr(expr, cur_item, preview_ctx)
+
         # Every field's "write this back to the node" callback, so they can
         # all be fired when the popup closes. Text and number boxes commit on
         # editingFinished, which only happens when the field loses focus --
@@ -311,6 +316,7 @@ class NodePopupMixin:
                 w = ExpandableText(str(cur) if cur is not None else "",
                                    title=p.get("label", key).upper())
                 preview, refresh_preview = make_preview(lambda ww=w: ww.toPlainText())
+                w.hover_resolve = hover_resolve
                 def mk(k, ww, rp):
                     def s(): node.params[k] = ww.toPlainText(); self.mark_changed(push_undo=False); rp()
                     return s
@@ -372,6 +378,7 @@ class NodePopupMixin:
                 w.stateChanged.connect(mkb(key, w))
             else:
                 w = DropLineEdit(str(cur) if cur is not None else "")
+                w.hover_resolve = hover_resolve
                 preview, refresh_preview = make_preview(lambda ww=w: ww.text())
                 def mkt(k, ww, rp, isnum=(ptype == "number")):
                     def s():

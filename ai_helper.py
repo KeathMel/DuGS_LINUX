@@ -36,10 +36,10 @@ def chat(api_key, prompt, system="", model="gpt-4o-mini",
          max_tokens=None, extra_headers=None):
     """One chat completion. Returns (text, tokens_used_this_call).
 
-    max_tokens caps this single reply when given. extra_headers is merged in
-    on top of the standard ones -- OpenRouter wants an HTTP-Referer header
-    that other OpenAI-compatible providers don't.
-
+    max_tokens, if given, caps the length of this single reply.
+    extra_headers, if given, gets merged in on top of the standard
+    Content-Type/Authorization headers -- e.g. OpenRouter wants an
+    HTTP-Referer header that other OpenAI-compatible providers don't need.
     Raises on network/HTTP errors so the caller can surface them.
     """
     url = base_url.rstrip("/") + "/chat/completions"

@@ -2,8 +2,21 @@
   "button_color": "#ffffff",
   "logo_color": "#9141ac",
   "bg_image": null,
-  "bg_transparent": false,
+  "bg_transparent": true,
   "canvas_dots": true,
   "canvas_bg_image": "/home/gerret/Schreibtisch/Untitled.jpeg",
-  "canvas_no_background": false
+  "canvas_no_background": true,
+  "panel_color": "#3a3a3a",
+  "fog_opacity": 45,
+  "node_size": 84,
+  "wire_snap": 19,
+  "popup_width": 82,
+  "popup_columns": [
+    239,
+    580,
+    266
+  ],
+  "node_text_scale": 1.24,
+  "panel_text_scale": 1.18,
+  "autosave_enabled": true
 }
